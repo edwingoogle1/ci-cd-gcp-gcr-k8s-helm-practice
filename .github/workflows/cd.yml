@@ -140,5 +140,5 @@ jobs:
           kubectl get --raw "${base}/actuator/health/readiness"; echo
           out=$(kubectl get --raw "${base}/")
           echo "$out"
-          echo "$out" | grep -q "\"version\":\"${TAG}\"" || { echo "::error::wrong version served"; exit 1; }
+          grep -q "\"version\":\"${TAG}\"" <<< "$out" || { echo "::error::wrong version served"; exit 1; }
           echo "### Deployed \`${IMAGE}:${TAG}\` to k3s namespace \`${NAMESPACE}\`" >> "$GITHUB_STEP_SUMMARY"

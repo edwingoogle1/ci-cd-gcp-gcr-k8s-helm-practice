@@ -24,7 +24,7 @@ echo "==> Installing k3s on the VM"
 gcloud compute ssh "$VM_NAME" "${IAP[@]}" --command "sudo bash -s" <<REMOTE
 set -euo pipefail
 # 1 GB swap so k3s + one JVM fit in the e2-micro's 1 GB RAM.
-if ! swapon --show | grep -q /swapfile; then
+if ! grep -q /swapfile /proc/swaps; then
   fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
@@ -34,7 +34,7 @@ cp /tmp/k3s-airgap-images-amd64.tar.zst /var/lib/rancher/k3s/agent/images/
 INSTALL_K3S_SKIP_DOWNLOAD=true \
 INSTALL_K3S_EXEC="server --disable traefik --disable servicelb --disable metrics-server --secrets-encryption --write-kubeconfig-mode 600 --kubelet-arg=fail-swap-on=false" \
   sh /tmp/install.sh
-for i in \$(seq 1 60); do k3s kubectl get nodes 2>/dev/null | grep -q ' Ready' && break; sleep 5; done
+for i in \$(seq 1 60); do grep -q ' Ready' <<< "\$(k3s kubectl get nodes 2>/dev/null)" && break; sleep 5; done
 k3s kubectl get nodes
 
 # Namespace-scoped deployer for CI (admin of '${K8S_NAMESPACE}' only, not cluster-admin)

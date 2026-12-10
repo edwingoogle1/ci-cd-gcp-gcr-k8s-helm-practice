@@ -201,7 +201,7 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
           echo "Job results: $RESULTS"
-          if echo "$RESULTS" | grep -Eq '"(failure|cancelled)"'; then
+          if grep -Eq '"(failure|cancelled)"' <<< "$RESULTS"; then
             echo "::error::One or more DevSecOps gates failed"; exit 1
           fi
 
