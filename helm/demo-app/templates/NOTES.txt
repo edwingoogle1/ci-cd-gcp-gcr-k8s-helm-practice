@@ -1,0 +1,5 @@
+{{ include "demo-app.fullname" . }} deployed: {{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
+
+Reach it from your machine (the VM has no public IP) with an IAP tunnel:
+  gcloud compute start-iap-tunnel <VM_NAME> {{ .Values.service.nodePort }} --local-host-port=localhost:8080 --zone <ZONE>
+  curl http://localhost:8080/api/hello?name=k3s

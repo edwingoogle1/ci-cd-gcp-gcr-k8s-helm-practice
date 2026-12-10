@@ -1,0 +1,144 @@
+# CD: runs after a human-approved PR is merged into main.
+# 1) Build image, scan it, push to GCR (gcr.io on Artifact Registry), attach an SBOM.
+# 2) Deploy with Helm to the k3s cluster on an Always Free e2-micro VM,
+#    reached through an IAP tunnel (the VM has no public IP).
+name: CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-main
+  cancel-in-progress: false
+
+env:
+  TRIVY_VERSION: "v0.77.0"
+  IMAGE: ${{ vars.IMAGE_REPO }}   # e.g. gcr.io/my-project/demo-app
+
+jobs:
+  build-push:
+    name: Build, scan & push to GCR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # OIDC -> Workload Identity Federation (no JSON keys)
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: meta
+        run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Configure Docker for gcr.io
+        run: gcloud auth configure-docker gcr.io --quiet
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Trivy - image gate before push
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Push to GCR
+        run: docker push "${IMAGE}:${{ steps.meta.outputs.tag }}"
+      - name: Generate SBOM (CycloneDX)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+          format: cyclonedx
+          output: sbom.cdx.json
+          skip-setup-trivy: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ steps.meta.outputs.tag }}
+          path: sbom.cdx.json
+
+  deploy:
+    name: Helm deploy to k3s
+    needs: build-push
+    runs-on: ubuntu-latest
+    environment: production   # optionally add required reviewers on this environment
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ needs.build-push.outputs.tag }}
+      NAMESPACE: demo
+      RELEASE: demo-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - name: Open IAP tunnel to the k3s API server
+        env:
+          VM: ${{ vars.GCE_VM_NAME }}
+          ZONE: ${{ vars.GCE_ZONE }}
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          gcloud compute start-iap-tunnel "$VM" 6443 --local-host-port=localhost:6443 \
+            --zone "$ZONE" --project "$PROJECT" > /tmp/iap.log 2>&1 &
+          for _ in $(seq 1 30); do
+            if (echo > /dev/tcp/127.0.0.1/6443) 2>/dev/null; then echo "tunnel up"; exit 0; fi
+            sleep 2
+          done
+          cat /tmp/iap.log; echo "::error::IAP tunnel did not come up"; exit 1
+      - name: Write kubeconfig (namespace-scoped deployer)
+        env:
+          KUBECONFIG_B64: ${{ secrets.K3S_KUBECONFIG_B64 }}
+        run: |
+          mkdir -p ~/.kube && umask 077
+          echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
+          kubectl -n "$NAMESPACE" get pods
+      - name: Refresh image pull secret for gcr.io
+        run: |
+          kubectl -n "$NAMESPACE" create secret docker-registry gcr-pull \
+            --docker-server=gcr.io --docker-username=oauth2accesstoken \
+            --docker-password="$(gcloud auth print-access-token)" \
+            --dry-run=client -o yaml | kubectl apply -f -
+      - name: Helm upgrade --install
+        run: |
+          helm upgrade --install "$RELEASE" helm/demo-app \
+            --namespace "$NAMESPACE" \
+            --set image.repository="$IMAGE" \
+            --set image.tag="$TAG" \
+            --set env[0].name=APP_VERSION --set env[0].value="$TAG" \
+            --atomic --wait --timeout 6m
+          helm -n "$NAMESPACE" history "$RELEASE" --max 5
+      - name: Smoke test via API server proxy
+        run: |
+          base="/api/v1/namespaces/${NAMESPACE}/services/http:${RELEASE}:80/proxy"
+          kubectl get --raw "${base}/actuator/health/readiness"; echo
+          out=$(kubectl get --raw "${base}/")
+          echo "$out"
+          echo "$out" | grep -q "\"version\":\"${TAG}\"" || { echo "::error::wrong version served"; exit 1; }
+          echo "### Deployed \`${IMAGE}:${TAG}\` to k3s namespace \`${NAMESPACE}\`" >> "$GITHUB_STEP_SUMMARY"
