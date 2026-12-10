@@ -208,7 +208,11 @@ jobs:
   open-pr:
     name: Open pull request
     needs: ci-passed
-    if: github.event_name == 'push' && github.actor != 'dependabot[bot]'
+    # Explicit result check: a bare `if` implies success(), which is false when any
+    # upstream job was skipped (e.g. CodeQL on a private repo).
+    if: >-
+      !cancelled() && needs.ci-passed.result == 'success' &&
+      github.event_name == 'push' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
