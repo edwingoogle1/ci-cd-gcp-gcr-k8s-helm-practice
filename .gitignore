@@ -1,0 +1,10 @@
+target/
+*.iml
+.idea/
+.vscode/
+*.log
+# local kubeconfigs / credentials must never be committed
+*.kubeconfig
+kubeconfig*
+*.json.key
+.k3s-bundle/

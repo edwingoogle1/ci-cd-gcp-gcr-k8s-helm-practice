@@ -1,0 +1,71 @@
+replicaCount: 1
+
+image:
+  # Overridden by the CD pipeline, e.g. gcr.io/<project>/demo-app
+  repository: gcr.io/PROJECT_ID/demo-app
+  tag: ""            # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+
+# Created/refreshed by the CD pipeline (short-lived Artifact Registry token)
+imagePullSecrets:
+  - name: gcr-pull
+
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: false
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  privileged: false
+  capabilities:
+    drop: ["ALL"]
+
+service:
+  # NodePort so it can be reached through an IAP tunnel on a VM with no public IP.
+  type: NodePort
+  port: 80
+  targetPort: 8080
+  nodePort: 30080
+
+# Sized for an e2-micro (1 GB RAM) k3s node.
+resources:
+  requests:
+    cpu: 50m
+    memory: 192Mi
+  limits:
+    memory: 320Mi
+
+env:
+  - name: APP_VERSION
+    value: ""        # set by the pipeline to the git SHA
+
+probes:
+  startup:
+    path: /actuator/health/liveness
+    failureThreshold: 30
+    periodSeconds: 5
+  liveness:
+    path: /actuator/health/liveness
+    periodSeconds: 15
+  readiness:
+    path: /actuator/health/readiness
+    periodSeconds: 10
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
