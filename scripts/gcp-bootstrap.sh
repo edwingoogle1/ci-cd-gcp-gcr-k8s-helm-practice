@@ -78,11 +78,13 @@ gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" --role roles/iam
   --member "principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${WIF_POOL}/attribute.repository/${GITHUB_REPO}" >/dev/null
 
 if [[ -n "$BILLING_ACCOUNT" ]]; then
-  echo "==> \$1 budget alert"
+  echo "==> Budget alert (1 unit of billing currency)"
   gcloud services enable billingbudgets.googleapis.com
+  # Budget must be in the billing account's own currency (e.g. USD, MYR, SGD).
+  CURRENCY=$(gcloud billing accounts describe "$BILLING_ACCOUNT" --format='value(currencyCode)')
   gcloud billing budgets create --billing-account "$BILLING_ACCOUNT" --display-name "${PROJECT_ID}-free-tier-guard" \
-    --budget-amount 1USD --filter-projects "projects/${PROJECT_ID}" \
-    --threshold-rule percent=0.01 --threshold-rule percent=0.5 --threshold-rule percent=1.0 || true
+    --budget-amount "1${CURRENCY}" --filter-projects "projects/${PROJECT_NUMBER}" \
+    --threshold-rule percent=0.1 --threshold-rule percent=0.5 --threshold-rule percent=1.0 || true
 fi
 
 cat <<OUT

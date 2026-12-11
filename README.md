@@ -71,7 +71,7 @@ Prerequisites: `gcloud`, `gh`, a GCP project with billing linked.
 
 ```bash
 gcloud auth login
-export PROJECT_ID=<your-project-id> BILLING_ACCOUNT=<optional-billing-account-id>
+export PROJECT_ID=cicd-k3s-gcr-practice BILLING_ACCOUNT=<optional-billing-account-id>
 
 scripts/gcp-bootstrap.sh   # APIs, gcr.io repo, e2-micro VM, IAP firewall, WIF, deployer SA
 scripts/k3s-install.sh     # air-gapped k3s install, namespace-scoped deployer → GitHub secret
@@ -110,8 +110,12 @@ helm lint helm/demo-app --strict
 
 - The image pull secret holds a 1-hour access token that CD refreshes on every deploy. Images are
   cached on the node (`IfNotPresent`), so pod restarts are fine. A brand-new image needs a deploy.
-- The e2-micro has 1 GB RAM. k3s runs without Traefik, ServiceLB or metrics-server, and a 1 GB
-  swap file is added. Use one replica.
+- The e2-micro has 1 GB RAM, and stock k3s alone thrashed it (load 5, ~88% iowait). `k3s-install.sh`
+  therefore disables unused components (Traefik, ServiceLB, metrics-server, local-storage, Helm and
+  cloud controllers), caps the k3s Go heap (`GOMEMLIMIT=260MiB`), and adds zstd **zram** swap ahead
+  of a disk swapfile. Measured result: load ~1, memory pressure under 10%. Keep `replicaCount: 1`.
+- Rotate the CI deploy credentials with `scripts/k3s-install.sh --creds-only`.
+- The budget alert is created in the billing account's currency (e.g. 1 MYR / 1 USD).
 - Third-party actions are pinned to commit SHAs. Dependabot keeps them, Maven deps and the base
   image current.
 - Tear everything down with `scripts/teardown.sh`.
