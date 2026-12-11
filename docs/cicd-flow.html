@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevSecOps CI/CD flow</title>
+<meta name="claude:search" content="A one-page diagram of a DevSecOps pipeline: a push to a feature branch runs lint, tests, SAST, secret and dependency scans in GitHub Actions, opens a pull request, waits for a code owner's approval, then builds, scans and pushes a container image to gcr.io and deploys it with Helm to k3s on a small GCP VM through an IAP tunnel. White page with a green band, a swimlane flow chart and step lists.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e8f3ed);--soft:light-dark(#4a4d57,#a9bdb2);--mist:light-dark(#eafaf2,#0e2419);--line:light-dark(#d5e6dc,#21402f);--g:#00a862;--box:light-dark(#fff,#0b1c13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.6vw,52px);max-width:22ch}
+h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:18px}
+h3{font-size:19px;margin-bottom:10px}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+header{background:var(--g);color:#04130b}
+header p{max-width:66ch;margin:14px 0 0;font-size:17px}
+.fig{background:var(--mist)}
+figure{margin:0}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;min-width:760px;height:auto}
+figcaption{color:var(--soft);font-size:15px;margin-top:12px;max-width:80ch}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px}
+ol,ul{margin:0;padding-left:20px}li{margin-bottom:8px}
+li b{font-weight:600}
+.k{display:flex;flex-wrap:wrap;border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+.k div{flex:1 1 180px;padding:16px 16px 16px 0}
+.k strong{display:block;font:500 clamp(26px,3vw,36px)/1.1 "Space Grotesk",sans-serif}
+.k span{color:var(--soft);font-size:14px}
+pre{background:var(--mist);border:1px solid var(--line);border-radius:8px;padding:14px 16px;font-size:14px;margin:0}
+.cp{display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px;gap:12px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.note{color:var(--soft);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>Every change passes seven automated gates and one human before it reaches k3s</h1>
+<p>Push to a feature branch and GitHub Actions does the rest: it scans and tests the change, opens a pull request, and waits for a code owner. After the merge, it builds, scans and pushes the image to gcr.io, then deploys it with Helm to k3s on an Always Free e2-micro VM. Nothing in the path costs money.</p>
+</div></header>
+
+<section class="band fig"><div class="in">
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1200 630" role="img" aria-label="Flow: push to feature branch, seven parallel CI gates, CI passed, bot opens pull request, code owner approves, auto-merge to main, then CD builds, Trivy-gates and pushes the image to gcr.io, authenticates with Workload Identity Federation, opens an IAP tunnel and runs helm upgrade atomic and a smoke test against k3s on the e2-micro VM.">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+</defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<!-- lanes -->
+<g fill="none" stroke="var(--line)" stroke-width="1.5">
+<rect x="4" y="6" width="1192" height="290" rx="12"/>
+<rect x="4" y="310" width="1192" height="100" rx="12"/>
+<rect x="4" y="424" width="1192" height="200" rx="12"/>
+</g>
+<g font-family="Space Grotesk,sans-serif" font-size="14" font-weight="700" fill="var(--g)">
+<text x="20" y="30">CI · runs on every push to a non-main branch</text>
+<text x="20" y="334">Human gate · branch protection on main</text>
+<text x="20" y="448">CD · runs on push to main → GCP project cicd-k3s-gcr-practice</text>
+</g>
+
+<!-- CI row -->
+<g stroke="currentColor" stroke-width="1.5" fill="var(--box)">
+<rect x="20" y="130" width="150" height="56" rx="8"/>
+<rect x="230" y="60" width="210" height="30" rx="6"/>
+<rect x="230" y="98" width="210" height="30" rx="6"/>
+<rect x="230" y="136" width="210" height="30" rx="6"/>
+<rect x="230" y="174" width="210" height="30" rx="6"/>
+<rect x="230" y="212" width="210" height="30" rx="6"/>
+<rect x="230" y="250" width="210" height="30" rx="6"/>
+<rect x="500" y="79" width="190" height="30" rx="6"/>
+<rect x="990" y="130" width="190" height="56" rx="8"/>
+</g>
+<rect x="760" y="130" width="160" height="56" rx="8" fill="var(--g)"/>
+<text x="95" y="154" text-anchor="middle" font-weight="600">git push</text>
+<text x="95" y="172" text-anchor="middle">feature branch</text>
+<g text-anchor="start">
+<text x="242" y="80">Lint · 4 linters</text>
+<text x="242" y="118">Unit tests · cov ≥ 80%</text>
+<text x="242" y="156">SpotBugs + FindSecBugs</text>
+<text x="242" y="194">CodeQL</text>
+<text x="242" y="232">Gitleaks · secrets</text>
+<text x="242" y="270">Trivy · deps + IaC</text>
+<text x="512" y="99">Build image + Trivy scan</text>
+</g>
+<text x="840" y="154" text-anchor="middle" font-weight="600" fill="#04130b">CI passed</text>
+<text x="840" y="172" text-anchor="middle" fill="#04130b">required check</text>
+<text x="1085" y="154" text-anchor="middle" font-weight="600">Open PR to main</text>
+<text x="1085" y="172" text-anchor="middle">github-actions bot</text>
+
+<g stroke="currentColor" stroke-width="1.5" fill="none">
+<line x1="170" y1="158" x2="200" y2="158"/>
+<line x1="200" y1="75" x2="200" y2="265"/>
+<line x1="200" y1="75" x2="228" y2="75" marker-end="url(#a)"/>
+<line x1="200" y1="113" x2="228" y2="113" marker-end="url(#a)"/>
+<line x1="200" y1="151" x2="228" y2="151" marker-end="url(#a)"/>
+<line x1="200" y1="189" x2="228" y2="189" marker-end="url(#a)"/>
+<line x1="200" y1="227" x2="228" y2="227" marker-end="url(#a)"/>
+<line x1="200" y1="265" x2="228" y2="265" marker-end="url(#a)"/>
+<path d="M440 75H470V90H498" marker-end="url(#a)"/>
+<path d="M440 113H470V98H498" marker-end="url(#a)"/>
+<line x1="690" y1="94" x2="730" y2="94"/>
+<line x1="440" y1="151" x2="730" y2="151"/>
+<line x1="440" y1="189" x2="730" y2="189"/>
+<line x1="440" y1="227" x2="730" y2="227"/>
+<line x1="440" y1="265" x2="730" y2="265"/>
+<line x1="730" y1="94" x2="730" y2="265"/>
+<line x1="730" y1="158" x2="758" y2="158" marker-end="url(#a)"/>
+<line x1="920" y1="158" x2="988" y2="158" marker-end="url(#a)"/>
+</g>
+<text x="510" y="130" class="s" fill="var(--soft)" font-size="12">needs lint + tests</text>
+<text x="745" y="250" fill="var(--soft)" font-size="12">all 7 must pass</text>
+<text x="745" y="266" fill="var(--soft)" font-size="12">(HIGH/CRITICAL fails)</text>
+
+<!-- human row -->
+<path d="M1085 186V352" stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<g stroke="currentColor" stroke-width="1.5">
+<rect x="930" y="354" width="250" height="46" rx="8" fill="currentColor"/>
+<rect x="560" y="354" width="290" height="46" rx="8" fill="var(--box)"/>
+</g>
+<text x="1055" y="374" text-anchor="middle" font-weight="600" fill="var(--bg)">Code owner approves</text>
+<text x="1055" y="391" text-anchor="middle" fill="var(--bg)">edwingoogle1 · 1 review</text>
+<text x="705" y="374" text-anchor="middle" font-weight="600">Merge to main</text>
+<text x="705" y="391" text-anchor="middle">auto-merge · merge commit</text>
+<g stroke="currentColor" stroke-width="1.5" fill="none">
+<line x1="930" y1="377" x2="852" y2="377" marker-end="url(#a)"/>
+<path d="M560 377H102V492" marker-end="url(#a)"/>
+</g>
+<text x="120" y="370" fill="var(--soft)" font-size="12">push to main triggers CD</text>
+
+<!-- CD row -->
+<g stroke="currentColor" stroke-width="1.5" fill="var(--box)">
+<rect x="29" y="494" width="146" height="50" rx="8"/>
+<rect x="195" y="494" width="146" height="50" rx="8"/>
+<rect x="361" y="494" width="146" height="50" rx="8"/>
+<rect x="527" y="494" width="146" height="50" rx="8"/>
+<rect x="693" y="494" width="146" height="50" rx="8"/>
+<rect x="859" y="494" width="146" height="50" rx="8"/>
+<rect x="1025" y="494" width="146" height="50" rx="8"/>
+</g>
+<g text-anchor="middle">
+<text x="102" y="515" font-weight="600">Build image</text><text x="102" y="533">tag = 12-char SHA</text>
+<text x="268" y="515" font-weight="600">Trivy gate</text><text x="268" y="533">before any push</text>
+<text x="434" y="515" font-weight="600">Push to gcr.io</text><text x="434" y="533">+ CycloneDX SBOM</text>
+<text x="600" y="515" font-weight="600">WIF auth</text><text x="600" y="533">no SA key files</text>
+<text x="766" y="515" font-weight="600">IAP tunnel</text><text x="766" y="533">k3s API :6443</text>
+<text x="932" y="515" font-weight="600">helm upgrade</text><text x="932" y="533">--atomic --wait</text>
+<text x="1098" y="515" font-weight="600">Smoke test</text><text x="1098" y="533">version = SHA</text>
+</g>
+<g stroke="currentColor" stroke-width="1.5" fill="none">
+<line x1="175" y1="519" x2="193" y2="519" marker-end="url(#a)"/>
+<line x1="341" y1="519" x2="359" y2="519" marker-end="url(#a)"/>
+<line x1="507" y1="519" x2="525" y2="519" marker-end="url(#a)"/>
+<line x1="673" y1="519" x2="691" y2="519" marker-end="url(#a)"/>
+<line x1="839" y1="519" x2="857" y2="519" marker-end="url(#a)"/>
+<line x1="1005" y1="519" x2="1023" y2="519" marker-end="url(#a)"/>
+</g>
+<!-- GCP resources -->
+<rect x="330" y="568" width="210" height="44" rx="8" fill="none" stroke="var(--g)" stroke-width="2"/>
+<rect x="640" y="568" width="531" height="44" rx="8" fill="none" stroke="var(--g)" stroke-width="2"/>
+<text x="435" y="586" text-anchor="middle" font-weight="600">gcr.io registry</text>
+<text x="435" y="603" text-anchor="middle">Artifact Registry, &lt; 0.5 GB</text>
+<text x="905" y="586" text-anchor="middle" font-weight="600">k3s-free · e2-micro VM · no external IP</text>
+<text x="905" y="603" text-anchor="middle">namespace demo · demo-app pod · NodePort 30080</text>
+<g stroke="currentColor" stroke-width="1.5" fill="none">
+<line x1="434" y1="544" x2="434" y2="566" marker-end="url(#a)"/>
+<line x1="932" y1="544" x2="932" y2="566" marker-end="url(#a)"/>
+<line x1="540" y1="590" x2="638" y2="590" marker-end="url(#a)"/>
+</g>
+<text x="589" y="584" text-anchor="middle" fill="var(--soft)" font-size="12">pulls</text>
+</g>
+</svg>
+</div>
+<figcaption>The pipeline in three lanes. Green marks the required check that branch protection waits for, and the two GCP resources. The dark box is the one step a person has to take.</figcaption>
+</figure>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>What each lane does</h2>
+<div class="cols">
+<div>
+<h3>CI: <code>ci.yml</code></h3>
+<ol>
+<li><b>Lint</b>: Checkstyle, Hadolint (Dockerfile), helm lint + template, actionlint.</li>
+<li><b>Unit tests</b>: <code>mvn verify</code> with JaCoCo, which fails under 80% line coverage.</li>
+<li><b>SAST</b>: SpotBugs with FindSecBugs, plus GitHub CodeQL.</li>
+<li><b>Secrets</b>: Gitleaks over the full history.</li>
+<li><b>Dependencies and IaC</b>: Trivy on <code>pom.xml</code>, the Dockerfile and the Helm chart.</li>
+<li><b>Image</b>: builds the container (not pushed) and runs a Trivy scan on it.</li>
+<li><b>CI passed</b> collects every result. If all are green, the bot opens a PR or comments on the open one.</li>
+</ol>
+<p class="note">Trivy fails a run on HIGH or CRITICAL findings that have a fix available.</p>
+</div>
+<div>
+<h3>Human gate: branch protection</h3>
+<ul>
+<li>Requires the <b>CI passed</b> check, with the branch up to date with main.</li>
+<li>Requires <b>1 approval from a code owner</b>. <code>CODEOWNERS</code> names only edwingoogle1. The bot opened the PR, so edwingoogle1 is allowed to approve it.</li>
+<li>A new push <b>dismisses earlier approvals</b>, so the person approves the commit that actually ships.</li>
+<li>Every conversation must be resolved, and admins follow the same rules.</li>
+<li><b>Auto-merge</b> with a merge commit, turned on by you. A merge done with the bot's token would not trigger CD.</li>
+</ul>
+</div>
+<div>
+<h3>CD: <code>cd.yml</code></h3>
+<ol>
+<li>Builds the image and tags it with the first 12 characters of the commit SHA.</li>
+<li>Runs Trivy again. Nothing is pushed if it fails.</li>
+<li>Pushes to <b>gcr.io</b> and saves a CycloneDX SBOM as a run artifact.</li>
+<li>Signs in to GCP with <b>Workload Identity Federation</b>, so no key file is stored in GitHub.</li>
+<li>Opens an <b>IAP tunnel</b> to the k3s API and uses a kubeconfig limited to the <code>demo</code> namespace.</li>
+<li><b>helm upgrade --atomic</b>, which rolls back by itself if the pods don't become ready within 6 minutes.</li>
+<li><b>Smoke test</b> through the API server: readiness must be UP and <code>/</code> must report the new SHA.</li>
+</ol>
+</div>
+</div>
+</div></section>
+
+<section class="band" style="background:var(--mist)"><div class="in">
+<h2>Last verified run: PR #5, the new greeting</h2>
+<div class="k">
+<div><strong>eaae8882aaf6</strong><span>version reported by <code>/</code> after deploy</span></div>
+<div><strong>≈ 2 min</strong><span>CI, all gates in parallel</span></div>
+<div><strong>≈ 4 min</strong><span>CD, build to smoke test</span></div>
+<div><strong>$0</strong><span>e2-micro, IAP and WIF on the Always Free tier</span></div>
+</div>
+<p><code>GET /api/hello?name=Edwin</code> → <code>{"message":"Hello from k3s, Edwin!"}</code></p>
+
+<div class="cp"><h3 style="margin:0">Reach the app yourself</h3><button id="copy" type="button">Copy</button></div>
+<pre id="cmd">gcloud compute start-iap-tunnel k3s-free 30080 --local-host-port=localhost:8080 \
+  --zone us-central1-a --project cicd-k3s-gcr-practice
+# in a second terminal
+curl http://localhost:8080/
+curl "http://localhost:8080/api/hello?name=Edwin"</pre>
+<p class="note">The VM has no public IP. IAP TCP forwarding is the only way in, for both you and the CD job.</p>
+</div></section>
+
+<script>
+{
+const b=document.getElementById('copy');
+b.addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(document.getElementById('cmd').textContent);b.textContent='Copied'}
+  catch(e){b.textContent='Select and copy'}
+  setTimeout(()=>{b.textContent='Copy'},1800);
+});
+}
+</script>
+</body>
+</html>

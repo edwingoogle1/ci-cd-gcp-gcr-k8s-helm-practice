@@ -6,6 +6,8 @@ to Kubernetes. Running it costs **$0** because it stays inside GCP's Always Free
 
 ## Flow
 
+A diagram of the full flow is in [`docs/cicd-flow.html`](docs/cicd-flow.html). Download it and open it in a browser.
+
 ```
  feature branch push
         │
