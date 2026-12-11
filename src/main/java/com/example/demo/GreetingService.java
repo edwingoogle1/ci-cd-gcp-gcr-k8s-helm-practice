@@ -15,7 +15,7 @@ public class GreetingService {
      */
     public String greet(String name) {
         String safeName = sanitize(name);
-        return "Hello, " + safeName + "!";
+        return "Hello from k3s, " + safeName + "!";
     }
 
     String sanitize(String name) {

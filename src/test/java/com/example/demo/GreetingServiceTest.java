@@ -13,19 +13,19 @@ class GreetingServiceTest {
 
     @Test
     void greetsByName() {
-        assertThat(service.greet("Alice")).isEqualTo("Hello, Alice!");
+        assertThat(service.greet("Alice")).isEqualTo("Hello from k3s, Alice!");
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "<>!@#"})
     void fallsBackToDefaultName(String input) {
-        assertThat(service.greet(input)).isEqualTo("Hello, World!");
+        assertThat(service.greet(input)).isEqualTo("Hello from k3s, World!");
     }
 
     @Test
     void stripsUnsafeCharacters() {
-        assertThat(service.greet("<script>Bob</script>")).isEqualTo("Hello, scriptBobscript!");
+        assertThat(service.greet("<script>Bob</script>")).isEqualTo("Hello from k3s, scriptBobscript!");
     }
 
     @Test

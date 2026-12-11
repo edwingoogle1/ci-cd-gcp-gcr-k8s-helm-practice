@@ -37,13 +37,13 @@ class GreetingControllerTest {
     void helloReturnsGreeting() throws Exception {
         mockMvc.perform(get("/api/hello").param("name", "GKE"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Hello, GKE!"));
+                .andExpect(jsonPath("$.message").value("Hello from k3s, GKE!"));
     }
 
     @Test
     void helloWithoutNameUsesDefault() throws Exception {
         mockMvc.perform(get("/api/hello"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Hello, World!"));
+                .andExpect(jsonPath("$.message").value("Hello from k3s, World!"));
     }
 }
